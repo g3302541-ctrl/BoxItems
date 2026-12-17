@@ -1,0 +1,13 @@
+name: BoxItems
+version: '1.0.0'
+main: ru.boxpvp.items.BoxItemsPlugin
+api-version: '1.21'
+description: Traps, foods and artifacts for BoxPvP
+commands:
+  boxitems:
+    description: BoxItems admin command
+    aliases: [bi]
+    usage: "/bi give <player> <item> [amount]"
+permissions:
+  boxitems.admin:
+    default: op

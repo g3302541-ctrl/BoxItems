@@ -1,0 +1,54 @@
+# ✦ BoxItems ✦  время везде в секундах
+show-actionbar: true
+disabled-worlds: []
+
+# 🛡 зоны, где предметы не работают (удобнее добавлять командой /bi safezone add <имя> <радиус>)
+safezones: {}
+
+traps:
+  iron_trap:
+    mode: THROW        # THROW = бросок, SELF = вокруг себя
+    size: 3            # ширина и высота клетки (3 = 3x3x3, 5 = просторнее)
+    block: IRON_BARS
+    duration: 5
+    cooldown: 30
+    consume: true      # тратится ли предмет
+  ice_trap:
+    mode: THROW
+    size: 3
+    block: BLUE_ICE
+    duration: 5
+    cooldown: 90
+    consume: true
+    slowness-level: 2
+    slowness-after: 2
+  shadow_sphere:
+    mode: SELF
+    radius: 4
+    block: BLACK_STAINED_GLASS
+    accent-block: CRYING_OBSIDIAN   # редкие вкрапления, AIR = выключить
+    duration: 15
+    cooldown: 120
+    consume: true
+
+food:
+  fire_roll:
+    cooldown: 30
+    speed-seconds: 5
+    hunger-points: 4   # по 1 в секунду
+  mint_berry:
+    cooldown: 30
+    hunger-points: 2
+
+artifacts:
+  dash_amulet:
+    cooldown: 60
+    strength: 1.1      # ~4 блока
+    lift: 0.2
+    push-radius: 1.5
+    push-strength: 0.8
+  bastion_shard:
+    cooldown: 120
+    duration: 2
+    reduction: 0.30
+    knockback: 0.5
