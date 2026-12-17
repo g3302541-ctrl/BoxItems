@@ -18,6 +18,8 @@ import org.bukkit.event.block.BlockDispenseEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.entity.ProjectileHitEvent;
+import org.bukkit.event.inventory.PrepareAnvilEvent;
+import org.bukkit.event.inventory.PrepareGrindstoneEvent;
 import org.bukkit.event.inventory.PrepareItemCraftEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
@@ -67,15 +69,17 @@ public final class ItemListener implements Listener {
             plugin.abilities().dash(player);
         } else if (type == CustomItem.BASTION_SHARD) {
             plugin.abilities().shield(player);
-        } else if (!useTrap(player, type, event.getHand())) {
+        } else if (!useTrap(player, type)) {
             return;
         }
         plugin.cooldowns().start(player, type);
+        player.swingHand(event.getHand());
+        spend(player, type, event.getHand());
     }
 
-    private boolean useTrap(Player player, CustomItem type, EquipmentSlot hand) {
+    private boolean useTrap(Player player, CustomItem type) {
         if ("SELF".equalsIgnoreCase(plugin.getConfig().getString(type.path("mode")))) {
-            if (!plugin.traps().spawn(type, player, player.getLocation().getBlock())) {
+            if (!plugin.traps().spawn(type, player, player.getLocation())) {
                 player.sendActionBar(Component.text("✖ Тут нет места для ловушки", NamedTextColor.RED));
                 return false;
             }
@@ -87,12 +91,52 @@ public final class ItemListener implements Listener {
             });
             player.playSound(player.getLocation(), Sound.ENTITY_SNOWBALL_THROW, 1f, 0.6f);
         }
-        player.swingHand(hand);
-        if (plugin.getConfig().getBoolean(type.path("consume"), true) && player.getGameMode() != GameMode.CREATIVE) {
-            ItemStack held = player.getInventory().getItem(hand);
-            held.setAmount(held.getAmount() - 1);
-        }
         return true;
+    }
+
+    /** Тратит одно применение; после последнего предмет исчезает. */
+    private void spend(Player player, CustomItem type, EquipmentSlot hand) {
+        if (player.getGameMode() == GameMode.CREATIVE) return;
+        ItemStack held = player.getInventory().getItem(hand);
+        if (plugin.items().maxUses(type) == 0) {
+            if (plugin.getConfig().getBoolean(type.path("consume"), true)
+                    && type.kind == CustomItem.Kind.TRAP) held.setAmount(held.getAmount() - 1);
+            return;
+        }
+        int left = plugin.items().usesLeft(held, type) - 1;
+        ItemStack next = left > 0 ? plugin.items().create(type, 1, left) : null;
+        if (held.getAmount() > 1) { // старая стопка из прошлой версии
+            held.setAmount(held.getAmount() - 1);
+            if (next != null) give(player, next);
+        } else {
+            player.getInventory().setItem(hand, next);
+        }
+        if (next == null) player.playSound(player.getLocation(), Sound.ENTITY_ITEM_BREAK, 1f, 1f);
+    }
+
+    /** Возвращает применение, если брошенная ловушка не смогла появиться. */
+    private void refund(Player player, CustomItem type) {
+        if (player.getGameMode() == GameMode.CREATIVE) return;
+        int max = plugin.items().maxUses(type);
+        if (max == 0) {
+            if (plugin.getConfig().getBoolean(type.path("consume"), true)) give(player, plugin.items().create(type, 1));
+            return;
+        }
+        ItemStack[] contents = player.getInventory().getContents();
+        for (int slot = 0; slot < contents.length; slot++) {
+            ItemStack stack = contents[slot];
+            if (plugin.items().of(stack) != type || stack.getAmount() != 1) continue;
+            int left = plugin.items().usesLeft(stack, type);
+            if (left >= max) continue;
+            player.getInventory().setItem(slot, plugin.items().create(type, 1, left + 1));
+            return;
+        }
+        give(player, plugin.items().create(type, 1, 1));
+    }
+
+    private void give(Player player, ItemStack stack) {
+        player.getInventory().addItem(stack).values()
+                .forEach(rest -> player.getWorld().dropItem(player.getLocation(), rest));
     }
 
     @EventHandler(priority = EventPriority.HIGH)
@@ -118,18 +162,26 @@ public final class ItemListener implements Listener {
         for (int i = 0; i < 2 && origin.getRelative(0, -1, 0).getType().isAir(); i++) {
             origin = origin.getRelative(0, -1, 0);
         }
-        // ставим попавшегося по центру, чтобы стенки не резали его хитбокс
-        if (target instanceof Player victim && !plugin.safeZones().isBlocked(victim.getLocation())) {
-            var spot = victim.getLocation();
-            spot.setX(spot.getBlockX() + 0.5);
-            spot.setZ(spot.getBlockZ() + 0.5);
-            victim.teleport(spot);
+        // клетка сама подстраивается под положение цели внутри блока
+        var point = origin.getLocation().add(0.5, 0, 0.5);
+        if (target != null) {
+            point.setX(target.getLocation().getX());
+            point.setZ(target.getLocation().getZ());
         }
+        if (!plugin.traps().spawn(type, owner, point)) refund(owner, type);
+    }
 
-        if (!plugin.traps().spawn(type, owner, origin)
-                && plugin.getConfig().getBoolean(type.path("consume"), true) && owner.getGameMode() != GameMode.CREATIVE) {
-            owner.getInventory().addItem(plugin.items().create(type, 1)).values()
-                    .forEach(left -> owner.getWorld().dropItem(owner.getLocation(), left));
+    @EventHandler
+    public void onAnvil(PrepareAnvilEvent event) {
+        for (ItemStack stack : event.getInventory().getContents()) {
+            if (plugin.items().of(stack) != null) event.setResult(null);
+        }
+    }
+
+    @EventHandler
+    public void onGrindstone(PrepareGrindstoneEvent event) {
+        for (ItemStack stack : event.getInventory().getContents()) {
+            if (plugin.items().of(stack) != null) event.setResult(null);
         }
     }
 
@@ -148,6 +200,7 @@ public final class ItemListener implements Listener {
             if (!player.isOnline() || player.isDead()) return;
             if (type == CustomItem.FIRE_ROLL) plugin.abilities().fireRoll(player);
             else plugin.abilities().mintBerry(player);
+            plugin.cooldowns().resend(player);
         });
     }
 

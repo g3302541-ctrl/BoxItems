@@ -65,8 +65,9 @@ public final class TrapManager {
     }
 
     /** @return false, если не удалось поставить ни одного блока */
-    public boolean spawn(CustomItem type, Player owner, Block origin) {
-        if (plugin.safeZones().isBlocked(origin.getLocation())) return false;
+    public boolean spawn(CustomItem type, Player owner, Location point) {
+        if (plugin.safeZones().isBlocked(point)) return false;
+        Block origin = point.getBlock();
 
         Trap trap = new Trap();
         trap.type = type;
@@ -75,7 +76,7 @@ public final class TrapManager {
         trap.center = origin.getLocation().add(0.5, 0, 0.5);
         trap.ticksLeft = plugin.getConfig().getInt(type.path("duration")) * 20;
 
-        Map<Block, Material> plan = type == CustomItem.SHADOW_SPHERE ? sphere(trap, origin) : cage(trap, origin);
+        Map<Block, Material> plan = type == CustomItem.SHADOW_SPHERE ? sphere(trap, origin) : cage(trap, point);
         plan.keySet().removeIf(block -> !canPlace(block));
         if (plan.isEmpty()) return false;
 
@@ -98,26 +99,29 @@ public final class TrapManager {
         return true;
     }
 
-    private Map<Block, Material> cage(Trap trap, Block origin) {
-        int size = Math.max(3, Math.min(9, plugin.getConfig().getInt(trap.type.path("size"), 3)));
-        int half = (size - 1) / 2;
+    private Map<Block, Material> cage(Trap trap, Location point) {
+        int inner = Math.max(1, Math.min(7, plugin.getConfig().getInt(trap.type.path("inner"), 2)));
+        int height = Math.max(2, Math.min(6, plugin.getConfig().getInt(trap.type.path("height"), 2)));
         Material material = material(trap.type.path("block"), Material.IRON_BARS);
+
+        // первая свободная клетка внутри, чтобы цель оказалась как можно ближе к центру
+        int x0 = (int) Math.floor(point.getX() - (inner - 1) / 2.0);
+        int z0 = (int) Math.floor(point.getZ() - (inner - 1) / 2.0);
+        int y0 = point.getBlockY();
+
         Map<Block, Material> plan = new HashMap<>();
-        for (int x = -half; x <= half; x++) {
-            for (int z = -half; z <= half; z++) {
-                for (int y = 0; y < size; y++) {
-                    if (Math.abs(x) == half || Math.abs(z) == half || y == size - 1) {
-                        plan.put(origin.getRelative(x, y, z), material);
-                    }
+        for (int x = -1; x <= inner; x++) {
+            for (int z = -1; z <= inner; z++) {
+                boolean wall = x == -1 || z == -1 || x == inner || z == inner;
+                for (int y = 0; y <= height; y++) {
+                    if (wall || y == height) plan.put(trap.world.getBlockAt(x0 + x, y0 + y, z0 + z), material);
                 }
                 // пол нужен только если клетка повисла в воздухе
-                plan.put(origin.getRelative(x, -1, z), material);
+                plan.put(trap.world.getBlockAt(x0 + x, y0 - 1, z0 + z), material);
             }
         }
-        double reach = half - 0.01;
-        trap.inside = new BoundingBox(
-                origin.getX() + 0.5 - reach - 0.3, origin.getY() - 0.5, origin.getZ() + 0.5 - reach - 0.3,
-                origin.getX() + 0.5 + reach + 0.3, origin.getY() + size - 1, origin.getZ() + 0.5 + reach + 0.3);
+        trap.center = new Location(trap.world, x0 + inner / 2.0, y0, z0 + inner / 2.0);
+        trap.inside = new BoundingBox(x0, y0 - 0.5, z0, x0 + inner, y0 + height, z0 + inner);
         return plan;
     }
 

@@ -30,8 +30,8 @@ public final class Cooldowns {
     public boolean check(Player player, CustomItem item) {
         long left = remainingMillis(player, item);
         if (left <= 0) return true;
-        player.sendActionBar(icon(item).append(Component.text(
-                " ⌛ Подожди ещё " + seconds(left) + " сек.", NamedTextColor.RED)));
+        player.sendActionBar(Component.text().append(icon(item)).append(Component.text(
+                " ⌛ Подожди ещё " + seconds(left) + " сек.", NamedTextColor.RED)).build());
         return false;
     }
 

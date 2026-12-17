@@ -7,6 +7,7 @@ import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.NamespacedKey;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.Damageable;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.components.FoodComponent;
 import org.bukkit.inventory.meta.components.UseCooldownComponent;
@@ -18,13 +19,29 @@ import java.util.List;
 public final class Items {
     private final BoxItemsPlugin plugin;
     private final NamespacedKey idKey;
+    private final NamespacedKey usesKey;
 
     public Items(BoxItemsPlugin plugin) {
         this.plugin = plugin;
         this.idKey = new NamespacedKey(plugin, "item");
+        this.usesKey = new NamespacedKey(plugin, "uses");
+    }
+
+    /** Сколько применений у нового предмета; 0 = обычный расходуемый. */
+    public int maxUses(CustomItem type) {
+        return Math.max(0, plugin.getConfig().getInt(type.path("uses"), 0));
+    }
+
+    public int usesLeft(ItemStack stack, CustomItem type) {
+        return stack.getItemMeta().getPersistentDataContainer()
+                .getOrDefault(usesKey, PersistentDataType.INTEGER, maxUses(type));
     }
 
     public ItemStack create(CustomItem type, int amount) {
+        return create(type, amount, maxUses(type));
+    }
+
+    public ItemStack create(CustomItem type, int amount, int uses) {
         ItemStack stack = new ItemStack(type.base);
         ItemMeta meta = stack.getItemMeta();
         meta.getPersistentDataContainer().set(idKey, PersistentDataType.STRING, type.id());
@@ -48,6 +65,15 @@ public final class Items {
         lore.add(Component.empty());
         lore.add(text("⌚ Перезарядка: " + plugin.getConfig().getInt(type.path("cooldown")) + " сек.",
                 TextColor.color(type.color)));
+        int max = maxUses(type);
+        if (max > 0) {
+            lore.add(text("✦ Применений: " + uses + "/" + max, NamedTextColor.WHITE));
+            meta.getPersistentDataContainer().set(usesKey, PersistentDataType.INTEGER, uses);
+            if (meta instanceof Damageable bar) { // полоска остатка под иконкой
+                bar.setMaxDamage(max);
+                bar.setDamage(Math.max(0, max - uses));
+            }
+        }
         meta.lore(lore);
 
         UseCooldownComponent cooldown = meta.getUseCooldown();

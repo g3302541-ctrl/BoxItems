@@ -6,9 +6,9 @@ import java.util.List;
 import java.util.Locale;
 
 public enum CustomItem {
-    IRON_TRAP(Kind.TRAP, "traps", Material.IRON_NUGGET, "⛓ Железная клетка", 0xD5DCE4, 16, '\uE000',
+    IRON_TRAP(Kind.TRAP, "traps", Material.IRON_NUGGET, "⛓ Железная клетка", 0xD5DCE4, 1, '\uE000',
             List.of("▸ ПКМ: клетка из железных прутьев", "⌛ Держится %duration% сек.")),
-    ICE_TRAP(Kind.TRAP, "traps", Material.SNOWBALL, "❄ Ледяная клетка", 0x7FDBFF, 16, '\uE001',
+    ICE_TRAP(Kind.TRAP, "traps", Material.SNOWBALL, "❄ Ледяная клетка", 0x7FDBFF, 1, '\uE001',
             List.of("▸ ПКМ: клетка из голубого льда", "❄ Замедляет противника внутри", "⌛ Держится %duration% сек.")),
     SHADOW_SPHERE(Kind.TRAP, "traps", Material.FLINT, "☯ Теневая сфера", 0xB57CFF, 16, '\uE002',
             List.of("▸ ПКМ: большая сфера тьмы", "◉ Радиус %radius% блока", "⌛ Держится %duration% сек.")),
