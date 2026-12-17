@@ -96,10 +96,9 @@ public final class ItemListener implements Listener {
 
     /** Тратит одно применение; после последнего предмет исчезает. */
     private void spend(Player player, CustomItem type, EquipmentSlot hand) {
-        if (player.getGameMode() == GameMode.CREATIVE) return;
         ItemStack held = player.getInventory().getItem(hand);
         if (plugin.items().maxUses(type) == 0) {
-            if (plugin.getConfig().getBoolean(type.path("consume"), true)
+            if (player.getGameMode() != GameMode.CREATIVE && plugin.getConfig().getBoolean(type.path("consume"), true)
                     && type.kind == CustomItem.Kind.TRAP) held.setAmount(held.getAmount() - 1);
             return;
         }
@@ -116,10 +115,9 @@ public final class ItemListener implements Listener {
 
     /** Возвращает применение, если брошенная ловушка не смогла появиться. */
     private void refund(Player player, CustomItem type) {
-        if (player.getGameMode() == GameMode.CREATIVE) return;
         int max = plugin.items().maxUses(type);
         if (max == 0) {
-            if (plugin.getConfig().getBoolean(type.path("consume"), true)) give(player, plugin.items().create(type, 1));
+            if (player.getGameMode() != GameMode.CREATIVE && plugin.getConfig().getBoolean(type.path("consume"), true)) give(player, plugin.items().create(type, 1));
             return;
         }
         ItemStack[] contents = player.getInventory().getContents();
